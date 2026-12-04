@@ -29,6 +29,45 @@ enum OpenDolbyPreset: UInt8, CaseIterable, Identifiable {
         case .custom:  return "Custom 自定义"
         }
     }
+    var shortTitle: String {
+        switch self {
+        case .flat:    return "Flat"
+        case .dynamic: return "Dynamic"
+        case .gaming:  return "Gaming"
+        case .movie:   return "Movie"
+        case .music:   return "Music"
+        case .voice:   return "Voice"
+        case .scout:   return "Scout FPS"
+        case .night:   return "Night"
+        case .custom:  return "Custom"
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .flat:    return "原声直通"
+        case .dynamic: return "全能自适应"
+        case .gaming:  return "3D 环绕声场"
+        case .movie:   return "影院宽银幕"
+        case .music:   return "Hi-Fi 润色"
+        case .voice:   return "人声对白"
+        case .scout:   return "脚步声定位"
+        case .night:   return "夜间防爆音"
+        case .custom:  return "用户微调"
+        }
+    }
+    var sfSymbol: String {
+        switch self {
+        case .flat:    return "waveform.path"
+        case .dynamic: return "sparkles"
+        case .gaming:  return "gamecontroller.fill"
+        case .movie:   return "film.fill"
+        case .music:   return "music.note"
+        case .voice:   return "waveform.and.mic"
+        case .scout:   return "scope"
+        case .night:   return "moon.stars.fill"
+        case .custom:  return "slider.horizontal.3"
+        }
+    }
 }
 
 struct EndpointConfigC {
@@ -88,6 +127,9 @@ final class OpenDolbyClient: ObservableObject {
     @Published var connected: Bool = false
     @Published var hookAttached: Bool = false
     @Published var sampleRate: UInt32 = 48000
+    @Published var speakerFrames: UInt64 = 0
+    @Published var headphoneFrames: UInt64 = 0
+    @Published var micFrames: UInt64 = 0
     @Published var config = OpenDolbyConfigC()
     @Published var statusMessage: String = "正在连接 OpenDolby.kext..."
 
@@ -127,7 +169,10 @@ final class OpenDolbyClient: ObservableObject {
         if IOConnectCallStructMethod(conn, 3, nil, 0, &st, &stSize) == KERN_SUCCESS {
             hookAttached = (st.hookAttached != 0)
             sampleRate = st.lastSampleRate
-            statusMessage = hookAttached ? "已挂载 OpenHDA v14（输入+输出实时生效）" : "已连接 OpenDolby，等待 OpenHDA"
+            speakerFrames = st.speakerFrames
+            headphoneFrames = st.headphoneFrames
+            micFrames = st.micFrames
+            statusMessage = hookAttached ? "OpenHDA 内核引擎已挂载（实时生效）" : "内核已加载，等待 OpenHDA"
         }
     }
 
