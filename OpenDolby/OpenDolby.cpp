@@ -113,7 +113,7 @@ bool OpenDolbyService::start(IOService *provider) {
 
     mHook.version       = OpenHDA::kOpenHDADspHookVersion;
     mHook.structSize    = sizeof(OpenHDA::OpenHDADspHook);
-    mHook.name          = "OpenDolby DSP v14";
+    mHook.name          = "OpenDolby DSP v19";
     mHook.context       = this;
     mHook.processOutput = &OpenDolbyService::dspProcessOutputThunk;
     mHook.processInput  = &OpenDolbyService::dspProcessInputThunk;

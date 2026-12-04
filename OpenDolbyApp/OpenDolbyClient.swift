@@ -107,9 +107,9 @@ struct OpenDolbyConfigC {
     var magic: UInt32 = kOpenDolbyConfigMagic
     var version: UInt32 = kOpenDolbyConfigVersion
     var speaker = EndpointConfigC()
-    var headphone = EndpointConfigC(enabled: 0, presetId: 4, hpfHz: 0,
-                                    bassEnhance: 10, stereoWidth: 55, dialogueEnhance: 10, volumeLeveler: 15,
-                                    crystalizer: 30, binauralCrossfeed: 20)
+    var headphone = EndpointConfigC(enabled: 1, presetId: 1, hpfHz: 0,
+                                    bassEnhance: 25, stereoWidth: 68, dialogueEnhance: 20, volumeLeveler: 35,
+                                    crystalizer: 35, binauralCrossfeed: 20)
     var mic = MicConfigC()
 }
 
@@ -130,13 +130,27 @@ final class OpenDolbyClient: ObservableObject {
     @Published var speakerFrames: UInt64 = 0
     @Published var headphoneFrames: UInt64 = 0
     @Published var micFrames: UInt64 = 0
+    @Published var hasSpeaker: Bool = true
+    @Published var hasHeadphone: Bool = false
+    @Published var hasMic: Bool = false
+
+    private var pollTimer: Timer?
     @Published var config = OpenDolbyConfigC()
     @Published var statusMessage: String = "正在连接 OpenDolby.kext..."
 
     private var conn: io_connect_t = 0
 
-    init() { connect() }
-    deinit { if conn != 0 { IOServiceClose(conn) } }
+    init() {
+        connect()
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            self?.refreshActiveEndpoints()
+            self?.refreshStatusOnly()
+        }
+    }
+    deinit {
+        pollTimer?.invalidate()
+        if conn != 0 { IOServiceClose(conn) }
+    }
 
     func connect() {
         if conn != 0 { IOServiceClose(conn); conn = 0 }
@@ -173,6 +187,57 @@ final class OpenDolbyClient: ObservableObject {
             headphoneFrames = st.headphoneFrames
             micFrames = st.micFrames
             statusMessage = hookAttached ? "OpenHDA 内核引擎已挂载（实时生效）" : "内核已加载，等待 OpenHDA"
+        }
+        refreshActiveEndpoints()
+    }
+
+    func refreshStatusOnly() {
+        guard conn != 0 else { return }
+        var st = OpenDolbyStatusC()
+        var stSize = MemoryLayout<OpenDolbyStatusC>.size
+        if IOConnectCallStructMethod(conn, 3, nil, 0, &st, &stSize) == KERN_SUCCESS {
+            hookAttached = (st.hookAttached != 0)
+            sampleRate = st.lastSampleRate
+            speakerFrames = st.speakerFrames
+            headphoneFrames = st.headphoneFrames
+            micFrames = st.micFrames
+            statusMessage = hookAttached ? "OpenHDA 内核引擎已挂载（实时生效）" : "内核已加载，等待 OpenHDA"
+        }
+    }
+
+    func refreshActiveEndpoints() {
+        var iter: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAudioEngine"), &iter) == KERN_SUCCESS else {
+            return
+        }
+        defer { IOObjectRelease(iter) }
+
+        var foundSpk = false
+        var foundHp  = false
+        var foundMic = false
+        var foundAnyOpenHda = false
+
+        var svc = IOIteratorNext(iter)
+        while svc != 0 {
+            defer { IOObjectRelease(svc); svc = IOIteratorNext(iter) }
+            let uid = (IORegistryEntryCreateCFProperty(svc, "IOAudioEngineGlobalUniqueID" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String) ?? ""
+            let desc = (IORegistryEntryCreateCFProperty(svc, "IOAudioEngineDescription" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String) ?? ""
+            if uid.contains("OpenHDA") {
+                foundAnyOpenHda = true
+                if uid.contains("OpenHDA-SPK") || desc == "Internal Speakers" { foundSpk = true }
+                if uid.contains("OpenHDA-HP")  || desc == "External Headphones" { foundHp = true }
+                if uid.contains("OpenHDA-IMIC") || uid.contains("OpenHDA-EMIC") || desc.contains("Microphone") { foundMic = true }
+            }
+        }
+        if foundAnyOpenHda {
+            hasSpeaker   = foundSpk
+            hasHeadphone = foundHp
+            hasMic       = foundMic
+        } else {
+            // Fallback when OpenHDA is not yet attached: show Speaker only until endpoints appear
+            hasSpeaker   = true
+            hasHeadphone = false
+            hasMic       = false
         }
     }
 

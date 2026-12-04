@@ -207,7 +207,18 @@ struct ContentView: View {
     @State private var selection: SidebarSection? = .speaker
     @State private var copiedNote: String = ""
 
-    private var activeSection: SidebarSection { selection ?? .speaker }
+    private var visibleSections: [SidebarSection] {
+        var list: [SidebarSection] = []
+        if client.hasSpeaker   { list.append(.speaker) }
+        if client.hasHeadphone { list.append(.headphone) }
+        if client.hasMic       { list.append(.mic) }
+        return list.isEmpty ? [.speaker] : list
+    }
+
+    private var activeSection: SidebarSection {
+        if let s = selection, visibleSections.contains(s) { return s }
+        return visibleSections.first ?? .speaker
+    }
 
     private var endpointBinding: Binding<EndpointConfigC> {
         Binding(
@@ -230,8 +241,8 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
-                Section("音频端点") {
-                    ForEach(SidebarSection.allCases) { sec in
+                Section("已激活端点") {
+                    ForEach(visibleSections) { sec in
                         HStack {
                             Label(sec.title, systemImage: sec.systemImage)
                             Spacer()
@@ -260,15 +271,19 @@ struct ContentView: View {
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
-                    LabeledContent("耳机帧") {
-                        Text("\(client.headphoneFrames / 1000)k")
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                    if client.hasHeadphone {
+                        LabeledContent("耳机帧") {
+                            Text("\(client.headphoneFrames / 1000)k")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                    LabeledContent("麦克风帧") {
-                        Text("\(client.micFrames / 1000)k")
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                    if client.hasMic {
+                        LabeledContent("麦克风帧") {
+                            Text("\(client.micFrames / 1000)k")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -314,6 +329,16 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 780, minHeight: 580)
+        .onChange(of: client.hasHeadphone) { _, plugged in
+            if !plugged && selection == .headphone {
+                selection = visibleSections.first ?? .speaker
+            }
+        }
+        .onChange(of: client.hasMic) { _, present in
+            if !present && selection == .mic {
+                selection = visibleSections.first ?? .speaker
+            }
+        }
     }
 
     private func endpointEnabled(_ sec: SidebarSection) -> Bool {

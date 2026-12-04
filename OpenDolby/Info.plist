@@ -21,7 +21,7 @@
 			<key>OpenDolbySpeakerEnabled</key>
 			<true/>
 			<key>OpenDolbyHeadphoneEnabled</key>
-			<false/>
+			<true/>
 		</dict>
 	</dict>
 	<key>OSBundleLibraries</key>

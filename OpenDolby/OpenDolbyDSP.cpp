@@ -231,8 +231,8 @@ void DspProcessor::fillDefaultConfig(OpenDolbyConfig &cfg, OpenDolbyPresetId spk
     cfg.magic   = kOpenDolbyConfigMagic;
     cfg.version = kOpenDolbyConfigVersion;
     fillPresetEndpoint(cfg.speaker, spkPreset, false);
-    fillPresetEndpoint(cfg.headphone, kOpenDolbyPresetMusic, true);
-    cfg.headphone.enabled = 0u; // Headphones default to bit-transparent bypass
+    fillPresetEndpoint(cfg.headphone, spkPreset, true);
+    cfg.headphone.enabled = 1u; // Every active endpoint defaults to Dynamic unless overridden by NVRAM
     cfg.mic.enabled       = 1u; // Nahimic-style gentle mic noise gate + clarity enabled by default
     cfg.mic.noiseGate     = 45u;
     cfg.mic.voiceClarity  = 40u;
