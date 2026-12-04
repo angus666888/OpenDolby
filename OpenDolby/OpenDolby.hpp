@@ -34,6 +34,8 @@ private:
     static bool onOpenHdaMatched(void *target, void *refCon, IOService *newService, IONotifier *notifier);
     static void dspProcessOutputThunk(void *ctx, bool isExternal, float *samples,
                                       uint32_t frames, uint32_t channels, uint32_t sampleRate);
+    static void dspProcessInputThunk(void *ctx, bool isExternal, float *samples,
+                                     uint32_t frames, uint32_t channels, uint32_t sampleRate);
     static void dspResetThunk(void *ctx, bool isInput, bool isExternal, uint32_t sampleRate);
 
     void attachToOpenHda(IOService *hdaService);

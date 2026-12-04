@@ -22,9 +22,20 @@ void OpenDolbyService::dspProcessOutputThunk(void *ctx, bool isExternal, float *
     }
 }
 
+void OpenDolbyService::dspProcessInputThunk(void *ctx, bool isExternal, float *samples,
+                                            uint32_t frames, uint32_t channels, uint32_t sampleRate) {
+    auto *self = static_cast<OpenDolbyService *>(ctx);
+    if (self) {
+        self->mDsp.processInput(isExternal, samples, frames, channels, sampleRate);
+    }
+}
+
 void OpenDolbyService::dspResetThunk(void *ctx, bool isInput, bool isExternal, uint32_t sampleRate) {
     auto *self = static_cast<OpenDolbyService *>(ctx);
-    if (self && !isInput) {
+    if (!self) return;
+    if (isInput) {
+        self->mDsp.resetMic(sampleRate);
+    } else {
         self->mDsp.resetEndpoint(isExternal, sampleRate);
     }
 }
@@ -36,7 +47,7 @@ void OpenDolbyService::loadBootConfig() {
     // 1. Check Info.plist baked-in defaults
     if (auto *pNum = OSDynamicCast(OSNumber, getProperty("OpenDolbyDefaultPreset"))) {
         const uint32_t pid = pNum->unsigned32BitValue();
-        if (pid <= kOpenDolbyPresetVoice) {
+        if (pid <= kOpenDolbyPresetNight) {
             OpenDolby::DspProcessor::fillDefaultConfig(cfg, static_cast<OpenDolbyPresetId>(pid));
         }
     }
@@ -74,7 +85,7 @@ void OpenDolbyService::loadBootConfig() {
     } else {
         uint32_t presetArg = 0;
         if (PE_parse_boot_argn("opendolby_preset", &presetArg, sizeof(presetArg)) &&
-            presetArg <= kOpenDolbyPresetVoice) {
+            presetArg <= kOpenDolbyPresetNight) {
             OpenDolby::DspProcessor::fillPresetEndpoint(
                 cfg.speaker, static_cast<OpenDolbyPresetId>(presetArg), false);
             IOLog("OpenDolby: speaker preset overridden to %u via boot-arg\n", presetArg);
@@ -102,10 +113,10 @@ bool OpenDolbyService::start(IOService *provider) {
 
     mHook.version       = OpenHDA::kOpenHDADspHookVersion;
     mHook.structSize    = sizeof(OpenHDA::OpenHDADspHook);
-    mHook.name          = "OpenDolby DSP v6";
+    mHook.name          = "OpenDolby DSP v14";
     mHook.context       = this;
     mHook.processOutput = &OpenDolbyService::dspProcessOutputThunk;
-    mHook.processInput  = nullptr;
+    mHook.processInput  = &OpenDolbyService::dspProcessInputThunk;
     mHook.resetState    = &OpenDolbyService::dspResetThunk;
 
     loadBootConfig();
@@ -227,6 +238,7 @@ void OpenDolbyService::getStatus(OpenDolbyStatus &outStatus) {
     outStatus.lastSampleRate  = mDsp.lastSampleRate();
     outStatus.speakerFrames   = mDsp.speakerFrames();
     outStatus.headphoneFrames = mDsp.headphoneFrames();
+    outStatus.micFrames       = mDsp.micFrames();
 }
 
 // ============================================================================
